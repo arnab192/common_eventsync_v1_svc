@@ -1,0 +1,32 @@
+{
+  "Configuration": {
+    "status": "WARN",
+    "name": "CommonEventsyncLog4j2",
+    "packages": "com.wu.era.library.logging.layout",
+    "appenders": {
+      "Console": {
+        "name": "Console",
+        "target": "SYSTEM_OUT",
+        "SimpleJSONLayout": {}
+      }
+    },
+    "loggers": {
+      "root": {
+        "level": "INFO",
+        "AppenderRef": {
+          "ref": "Console"
+        }
+      },
+      "logger": [
+        {
+          "name": "com.wu.era.service.eventsync",
+          "level": "INFO",
+          "additivity": false,
+          "AppenderRef": {
+            "ref": "Console"
+          }
+        }
+      ]
+    }
+  }
+}

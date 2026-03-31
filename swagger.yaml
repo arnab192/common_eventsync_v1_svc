@@ -1,0 +1,230 @@
+openapi: 3.0.3
+info:
+  title: Common EventSync V1 Service
+  description: >
+    A RESTful microservice that accepts business and error events via HTTP POST
+    endpoints and publishes them to Kafka topics for downstream processing.
+  version: 1.0.0
+  contact:
+    name: ERA Team
+
+servers:
+  - url: http://localhost:8111
+    description: Local Development Server
+
+tags:
+  - name: Business Events
+    description: Publish business events to Kafka
+  - name: Error Events
+    description: Publish error events to Kafka
+
+paths:
+  /v1/com/businessevents:
+    post:
+      tags:
+        - Business Events
+      summary: Publish a business event
+      description: Accepts a business event payload and publishes it to the Kafka business events topic.
+      operationId: publishBusinessEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BusinessEventSyncRequest'
+            example:
+              businessEvent: "{\"orderId\":\"12345\",\"type\":\"ORDER_CREATED\"}"
+              kafkaHeader:
+                eventType: ORDER_CREATED
+                serviceId: order-service
+                serviceAction: CREATE
+                correlationId: "abc-123-def-456"
+                externalRefId: "EXT-789"
+                tenantId: "TENANT-001"
+                apiKey: "api-key-value"
+                authPrincipal: "user@example.com"
+      responses:
+        '202':
+          description: Accepted - Business event accepted for publishing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessEventSyncResponse'
+        '400':
+          description: Bad Request - Invalid request body or validation failure
+        '500':
+          description: Internal Server Error
+
+  /v1/com/errorevents:
+    post:
+      tags:
+        - Error Events
+      summary: Publish an error event
+      description: Accepts an error event payload and publishes it to the Kafka error events topic.
+      operationId: publishErrorEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorEventSyncRequest'
+            example:
+              errorEvent:
+                ErrorCode: "ERR-001"
+                ErrorMessage: "Null pointer exception in payment processing"
+                StackTrace: "java.lang.NullPointerException at com.wu.era..."
+                Priority: "P1"
+                EmailTo: "alerts@example.com"
+                ErrorName: "PaymentProcessingError"
+                ErrorType: "RUNTIME"
+                HttpStatusCode: "500"
+              kafkaHeader:
+                eventType: ERROR_EVENT
+                serviceId: payment-service
+                serviceAction: PROCESS_PAYMENT
+                correlationId: "abc-123-def-456"
+                externalRefId: "EXT-789"
+                tenantId: "TENANT-001"
+                apiKey: "api-key-value"
+                authPrincipal: "system@example.com"
+      responses:
+        '200':
+          description: OK - Error event published successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEventSyncResponse'
+        '400':
+          description: Bad Request - Invalid request body or validation failure
+        '500':
+          description: Internal Server Error
+
+components:
+  schemas:
+    BusinessEventSyncRequest:
+      type: object
+      description: Request model for publishing a business event
+      properties:
+        businessEvent:
+          type: string
+          description: The business event payload as a JSON string
+          example: "{\"orderId\":\"12345\",\"type\":\"ORDER_CREATED\"}"
+        kafkaHeader:
+          $ref: '#/components/schemas/KafkaHeader'
+
+    BusinessEventSyncResponse:
+      type: object
+      description: Response model after publishing a business event
+      properties:
+        status:
+          $ref: '#/components/schemas/StatusEnum'
+        kafkaBusinessEvent:
+          type: string
+          description: The published Kafka business event reference
+
+    ErrorEventSyncRequest:
+      type: object
+      description: Request model for publishing an error event
+      properties:
+        errorEvent:
+          $ref: '#/components/schemas/KafkaErrorEvent'
+        kafkaHeader:
+          $ref: '#/components/schemas/KafkaHeader'
+
+    ErrorEventSyncResponse:
+      type: object
+      description: Response model after publishing an error event
+      properties:
+        errorEvent:
+          $ref: '#/components/schemas/KafkaErrorEvent'
+        kafkaHeader:
+          $ref: '#/components/schemas/StatusEnum'
+
+    KafkaHeader:
+      type: object
+      description: Kafka message header metadata
+      properties:
+        eventType:
+          type: string
+          description: Type of the event
+          example: ORDER_CREATED
+        serviceId:
+          type: string
+          description: Identifier of the originating service
+          example: order-service
+        serviceAction:
+          type: string
+          description: Action performed by the service
+          example: CREATE
+        correlationId:
+          type: string
+          description: Correlation ID for distributed tracing
+          example: abc-123-def-456
+        externalRefId:
+          type: string
+          description: External reference identifier
+          example: EXT-789
+        tenantId:
+          type: string
+          description: Tenant identifier for multi-tenancy
+          example: TENANT-001
+        apiKey:
+          type: string
+          description: API key for authentication (defaults to empty string if null)
+          example: api-key-value
+        authPrincipal:
+          type: string
+          description: Authenticated principal/user identity
+          example: user@example.com
+
+    KafkaErrorEvent:
+      type: object
+      description: Error event details to be published to Kafka
+      properties:
+        ErrorCode:
+          type: string
+          description: Managed error code from WUError, configured by every application
+          example: ERR-001
+        ErrorMessage:
+          type: string
+          description: Managed error message from WUError, configured by every application
+          example: Null pointer exception in payment processing
+        StackTrace:
+          type: string
+          description: Exception stack trace of the error
+          example: "java.lang.NullPointerException at com.wu.era..."
+        Priority:
+          type: string
+          description: Priority of the error reported. Alerting mechanism is based on this.
+          enum:
+            - P1
+            - P2
+            - P3
+            - P4
+            - P5
+          example: P1
+        EmailTo:
+          type: string
+          format: email
+          description: Error event details will be sent to this email address
+          example: alerts@example.com
+        ErrorName:
+          type: string
+          description: Name of the error
+          example: PaymentProcessingError
+        ErrorType:
+          type: string
+          description: Type/category of the error
+          example: RUNTIME
+        HttpStatusCode:
+          type: string
+          description: HTTP status code associated with the error
+          example: "500"
+
+    StatusEnum:
+      type: string
+      description: Status of the event sync operation
+      enum:
+        - SUCCESS
+        - FAILURE
+        - PENDING
